@@ -28,7 +28,8 @@ button,.btn{min-height:44px;border:0;border-radius:10px;padding:9px 16px;backgro
 .top h1{font-size:20px}
 .mid{text-align:center}
 #nick{font-size:clamp(28px,7.4vw,84px);overflow-wrap:anywhere}
-#meta{margin:14px 0 0;color:#ffffffc9}
+#meta,#nft{margin:14px 0 0;color:#ffffffc9}
+#nft{margin-top:4px;min-height:1.5em}
 .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .ghost{background:#ffffff24;color:#fff}
 </style>
@@ -39,7 +40,7 @@ button,.btn{min-height:44px;border:0;border-radius:10px;padding:9px 16px;backgro
 </pattern></defs><rect width="100%" height="100%" fill="url(#pt)"/></svg>
 <div class="in">
 <div class="top"><h1>Чёрные ники</h1><button class="ghost" id="favopen">Избранное:&nbsp;<span id="favn">0</span></button></div>
-<div class="mid"><div class="big" id="nick">@…</div><p id="meta" aria-live="polite"></p></div>
+<div class="mid"><div class="big" id="nick">@…</div><p id="meta" aria-live="polite"></p><p id="nft" aria-live="polite"></p></div>
 <div class="acts"><button id="copy">Скопировать</button><a class="btn" id="frag" target="_blank" rel="noopener">Открыть на Fragment</a><button class="ghost" id="fav">В избранное</button><button class="ghost" id="rand">Случайный</button></div>
 </div>
 </header>
@@ -60,6 +61,8 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:46px;font-size:16px
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}
 #grid button{--c:#363738;background:radial-gradient(ellipse at 50% 30%,var(--c),color-mix(in srgb,var(--c) 30%,#000));color:#fff;min-height:92px;border-radius:14px;flex-direction:column;gap:4px;padding:12px;font-size:17px;overflow-wrap:anywhere;line-height:1.2}
 #grid small{font-weight:400;font-size:13px;color:#ffffffc4}
+#grid button.taken{opacity:.5;text-decoration:line-through}
+#grid button.taken small{text-decoration:none}
 #grid button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--hot)}
 #more{display:flex;margin:18px auto 0;background:var(--black);color:#fff}
 .notes{background:var(--black);color:#e9eae8;padding-block:36px}
@@ -84,13 +87,13 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:46px;font-size:16px
 <label class="ck" data-for="pairs mine"><input type="checkbox" id="und">С подчёркиванием</label>
 <label class="ck" data-for="mine made"><input type="checkbox" id="rare" checked>Сначала редкие</label>
 </div>
-<div class="bar"><p id="count" aria-live="polite"></p><div class="acts"><button id="mix">Перемешать</button><button id="copyall">Скопировать все</button></div></div>
+<div class="bar"><p id="count" aria-live="polite"></p><div class="acts"><button id="scan">Проверить на Fragment</button><button id="mix">Перемешать</button><button id="copyall">Скопировать все</button></div></div>
 <div id="grid"></div>
 <button id="more">Показать ещё</button>
 </main>
 <section class="notes"><div class="in">
 <div><h2>Как считается цвет</h2><p>От ника в нижнем регистре берётся SHA-256, первые 4 байта превращаются в число, остаток от деления на 20 даёт номер цвета. Чёрный под номером 6, он выпадает примерно у 5% ников.</p></div>
-<div><h2>Что здесь не проверяется</h2><p>Занят ли ник на самом деле. «Скорее свободен» это прикидка по длине и редкости сочетания. Точный ответ даст Fragment или попытка поставить ник в Telegram.</p></div>
+<div><h2>Что здесь не проверяется</h2><p>Кнопка «Проверить на Fragment» ищет ник среди выпущенных NFT в блокчейне TON. Обычный занятый ник, который не стал NFT, она не увидит. «Скорее свободен» это прикидка по длине и редкости. Точно ответит Telegram: попробуй поставить ник или прогони список через check_nicks.py из репозитория.</p></div>
 <div><h2>Насколько это точно</h2><p>Формулу нашли пользователи, Telegram её не публиковал и может изменить. Оттенки и узор на странице приблизительные.</p></div>
 </div></section>
 <script src="words.js"></script>
@@ -207,6 +210,7 @@ function select(n) {
   $("frag").href = "https://fragment.com/username/" + encodeURIComponent(n);
   $("fav").textContent = favs.includes(n) ? "Убрать из избранного" : "В избранное";
   for (const b of $("grid").children) b.setAttribute("aria-pressed", b.dataset.n === n);
+  peek(n);
 }
 
 const LEVELS = ["Скорее занят", "Может быть свободен", "Скорее свободен"];
@@ -215,7 +219,8 @@ function draw() {
   $("grid").innerHTML = found.slice(0, shown).map((n) => { const c = COLORS[colorId(n.slice(0, 55))]; return `<button data-n="${esc(n)}" style="--c:${c[1]}">@${esc(n)}<small>${level(n) >= 0 && (mode === "mine" || mode === "made") ? LEVELS[level(n)] : c[0]}</small></button>`; }).join("");
   $("count").textContent = found.length ? (mode === "fav" ? "В избранном: " : mode === "check" ? "Проверено: " : "Найдено: ") + found.length : mode === "fav" ? "Здесь пока пусто. Открой ник и нажми «В избранное»." : "Ничего не нашлось. Увеличь длину или смени слово.";
   $("more").hidden = found.length <= shown;
-  $("copyall").disabled = !found.length;
+  $("copyall").disabled = $("scan").disabled = !found.length;
+  for (const n of found.slice(0, shown)) if (nft.has(n)) showNft(n);
 }
 
 function run(keep) {
@@ -255,6 +260,61 @@ $("fav").onclick = () => {
 $("rand").onclick = () => {
   const col = +$("color").value;
   for (let i = 0; i < 5000; i++) { const n = Math.random() < .5 ? pick(all) : pick(COOL) + pick(COOL); if (n.length <= 12 && isValid(n) && colorId(n) === col) return select(n); }
+};
+
+// Выпущен ли ник как NFT: открытый API блокчейна TON, без ключа примерно 1 запрос в секунду
+const nft = new Map();
+let last = 0, scanning = false, selTimer;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function lookup(n) {
+  if (nft.has(n)) return nft.get(n);
+  for (let k = 0; k < 4; k++) {
+    const gap = last + 1100 - Date.now();
+    last = Math.max(Date.now(), last + 1100);
+    if (gap > 0) await wait(gap);
+    const res = await fetch("https://tonapi.io/v2/dns/" + encodeURIComponent(n) + ".t.me");
+    if (res.status === 429) { await wait(4000); continue; }
+    const data = await res.json();
+    let out;
+    if (data.item) out = { minted: true, sale: !!data.item.sale };
+    else if (/not found/i.test(data.error || "")) out = { minted: false };
+    else throw new Error(data.error || res.status);
+    nft.set(n, out);
+    return out;
+  }
+  throw new Error("limit");
+}
+function showNft(n) {
+  const v = nft.get(n);
+  if (n === cur) $("nft").textContent = !v ? "" : v.minted ? (v.sale ? "Уже NFT, сейчас продаётся" : "Уже NFT, ник занят") : "Среди NFT на Fragment его нет";
+  const b = [...$("grid").children].find((x) => x.dataset.n === n);
+  if (b && v) { b.classList.toggle("taken", v.minted); b.querySelector("small").textContent = v.minted ? (v.sale ? "NFT, продаётся" : "NFT, занят") : "Не NFT"; }
+}
+function offline(e) {
+  return e.message === "limit" ? "Сервис TON просит подождать, попробуй через минуту" : "Проверка не ответила. Она работает на сайте github.io, но не внутри чата Claude";
+}
+function peek(n) {
+  clearTimeout(selTimer);
+  showNft(n);
+  if (nft.has(n) || scanning || !isValid(n)) return;
+  selTimer = setTimeout(async () => {
+    if (n === cur) $("nft").textContent = "Проверяю среди NFT…";
+    try { await lookup(n); showNft(n); } catch (e) { if (n === cur) $("nft").textContent = offline(e); }
+  }, 500);
+}
+$("scan").onclick = async () => {
+  if (scanning) { scanning = false; return; }
+  scanning = true;
+  const list = found, todo = list.slice(0, shown).filter((n) => isValid(n));
+  let done = 0, minted = 0, note = "";
+  for (const n of todo) {
+    if (!scanning || found !== list) break;
+    $("scan").textContent = `Стоп (${done} из ${todo.length})`;
+    try { if ((await lookup(n)).minted) minted++; done++; showNft(n); } catch (e) { note = ". " + offline(e); break; }
+  }
+  scanning = false;
+  $("scan").textContent = "Проверить на Fragment";
+  if (found === list) $("count").textContent = `Проверено: ${done}, уже NFT: ${minted}${note}`;
 };
 let timer;
 for (const id of ["word", "list", "part"]) $(id).oninput = () => { clearTimeout(timer); timer = setTimeout(run, 180); };

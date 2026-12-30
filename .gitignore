@@ -1,0 +1,6 @@
+*.session
+*.session-journal
+results.csv
+free.txt
+nicks.txt
+__pycache__/
