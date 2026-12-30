@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Чёрные ники</title>
-<meta name="claude:search" content="Генератор юзернеймов Telegram, у которых NFT-версия выпадет с чёрным фоном. Подбирает словарные слова, пары слов и варианты к своему слову, проверяет цвет списка ников, хранит избранное. Тёмная страница с большой карточкой ника и сеткой результатов.">
+<meta name="claude:search" content="Генератор юзернеймов Telegram, у которых NFT-версия выпадет с чёрным фоном. Подбирает варианты к своему нику или слову, выдуманные ники, пары слов и словарные слова, проверяет цвет списка ников, хранит избранное. Тёмная страница с большой карточкой ника и сеткой результатов.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500;600&display=swap">
 <style>
@@ -45,7 +45,7 @@ button,.btn{min-height:44px;border:0;border-radius:10px;padding:9px 16px;backgro
 </header>
 <style>
 main{padding-block:28px 48px}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#c3c5c1;padding:4px;border-radius:14px}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:#c3c5c1;padding:4px;border-radius:14px}
 .tabs button{background:none;padding:9px 6px}
 .tabs button[aria-pressed=true]{background:var(--black);color:#fff}
 .ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-block:18px;align-items:end}
@@ -66,20 +66,23 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:46px;font-size:16px
 .notes .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:28px}
 .notes h2{font:600 18px/1.3 Onest,sans-serif;color:#fff;margin-bottom:8px}
 .notes p{margin:0;max-width:62ch}
-@media(max-width:460px){.tabs{grid-template-columns:1fr 1fr}.acts>*{flex:1 1 44%}#grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.tabs{grid-template-columns:1fr 1fr}.tabs button:first-child{grid-column:1/-1}}
+@media(max-width:460px){.acts>*{flex:1 1 44%}#grid{grid-template-columns:1fr 1fr}}
 </style>
 <main class="in">
 <div class="tabs" id="tabs">
-<button data-m="words" aria-pressed="true">Слова</button><button data-m="pairs" aria-pressed="false">Пары слов</button><button data-m="mine" aria-pressed="false">Своё слово</button><button data-m="check" aria-pressed="false">Проверить</button>
+<button data-m="mine" aria-pressed="true">Своё слово</button><button data-m="made" aria-pressed="false">Выдуманные</button><button data-m="pairs" aria-pressed="false">Пары слов</button><button data-m="words" aria-pressed="false">Словарь</button><button data-m="check" aria-pressed="false">Проверить</button>
 </div>
 <div class="ctl">
-<label class="wide" data-for="mine">Слово латиницей<input type="text" id="word" value="night" maxlength="24" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label class="wide" data-for="mine">Твой ник или слово, можно по-русски<input type="text" id="word" value="night" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label class="wide" data-for="check">Ники или ссылки, через пробел или с новой строки<textarea id="list" autocapitalize="off" spellcheck="false">fckasakura ametadone_work x08x80x</textarea></label>
-<label data-for="words pairs mine">Цвет фона<select id="color"></select></label>
-<label data-for="words pairs mine">Максимальная длина<select id="max"><option>6</option><option>7</option><option selected>8</option><option>10</option><option>12</option><option>16</option><option>32</option></select></label>
+<label data-for="words pairs mine made">Цвет фона<select id="color"></select></label>
+<label data-for="mine">Как менять слово<select id="how"><option value="all">Все способы</option><option value="end">Окончания и приставки</option><option value="pair">Второе слово</option><option value="style">Замена букв</option><option value="num">Цифры</option></select></label>
+<label data-for="mine made">Максимальная длина<select id="maxm"><option>8</option><option>10</option><option>12</option><option selected>14</option><option>18</option><option>32</option></select></label>
+<label data-for="words pairs">Максимальная длина<select id="max"><option>6</option><option>7</option><option selected>8</option><option>10</option><option>12</option><option>16</option><option>32</option></select></label>
 <label data-for="words">Начало или часть слова<input type="text" id="part" placeholder="например, fox" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label class="ck" data-for="pairs mine"><input type="checkbox" id="und">С подчёркиванием</label>
-<label class="ck" data-for="mine"><input type="checkbox" id="dig" checked>С цифрами</label>
+<label class="ck" data-for="mine made"><input type="checkbox" id="rare" checked>Сначала редкие</label>
 </div>
 <div class="bar"><p id="count" aria-live="polite"></p><div class="acts"><button id="mix">Перемешать</button><button id="copyall">Скопировать все</button></div></div>
 <div id="grid"></div>
@@ -87,7 +90,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:46px;font-size:16px
 </main>
 <section class="notes"><div class="in">
 <div><h2>Как считается цвет</h2><p>От ника в нижнем регистре берётся SHA-256, первые 4 байта превращаются в число, остаток от деления на 20 даёт номер цвета. Чёрный под номером 6, он выпадает примерно у 5% ников.</p></div>
-<div><h2>Что здесь не проверяется</h2><p>Занят ли ник и сколько он стоит. Обычные короткие слова почти всегда заняты, поэтому смотри их на Fragment.</p></div>
+<div><h2>Что здесь не проверяется</h2><p>Занят ли ник на самом деле. «Скорее свободен» это прикидка по длине и редкости сочетания. Точный ответ даст Fragment или попытка поставить ник в Telegram.</p></div>
 <div><h2>Насколько это точно</h2><p>Формулу нашли пользователи, Telegram её не публиковал и может изменить. Оттенки и узор на странице приблизительные.</p></div>
 </div></section>
 <script src="words.js"></script>
@@ -98,17 +101,22 @@ const $ = (id) => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const tiers = WORDS.map((s) => s.split(" "));
 const all = tiers.flat();
-const PRE = ["", "i", "im", "mr", "the", "my", "x", "just", "real", "hey", "not", "only", "top", "pro", "dark", "black"];
-const SUF = ["", "x", "s", "z", "io", "ai", "app", "bot", "dev", "pro", "ton", "gg", "tg", "hub", "lab", "shop", "club", "team", "work", "chat", "news", "nft", "one", "art", "vip", "god", "king", "black", "dark", "zone"];
-const NUM = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "07", "11", "69", "77", "88", "99", "228", "666", "777", "888", "999"];
+const PRE = "i im mr the my x just real hey not only top pro neo ur meta zen vel nox lux el al ze va ka so re un de ex ultra hyper lil big its dj sir".split(" ");
+const END = "ix ex ax ox yx on or ar ora era ova aro iro ero ium ius us is os ique yn en in eon ion elle ette ley ly ory ery ify ity zy ya yo ro ra ri za no na mo vex rix lix nix dex rex vix lux nox wave ist ism ling ward wyn vane mere fall shade borne".split(" ");
+const SOFT = "neo zen vel nox lux el al un meta ultra".split(" ");
+const COMMON = new Set("i im mr the my x just real hey not only top pro big its s z io ai app bot dev er er or us on in".split(" "));
+const SUF = "s z io ai app bot dev pro ton gg tg hub lab shop club team work chat nft one art vip zone core side line land bound made born less like type mode".split(" ");
+const NUM = "0 1 2 3 4 5 6 7 8 9 00 01 07 08 11 13 17 21 44 47 69 77 88 99 228 404 505 666 777 808 888 999".split(" ");
+const SWAP = { a: ["4", "aa", "ae"], e: ["3", "ee"], i: ["1", "y", "ii"], o: ["0", "oo"], u: ["v", "uu"], s: ["z", "5", "ss"], c: ["k", "ck"], k: ["q", "kk"], t: ["7", "tt"], g: ["gg"], b: ["8", "bb"], x: ["xx", "ks"], y: ["i"], f: ["ph"], w: ["vv"], v: ["w"], l: ["ll"], n: ["nn"], r: ["rr"], z: ["s", "zz"], m: ["mm"], d: ["dd"], h: ["hh"], p: ["pp"], j: ["jj"], q: ["k"] };
+const RU = { а: "a", б: "b", в: "v", г: "g", ґ: "g", д: "d", е: "e", ё: "yo", ж: "zh", з: "z", и: "i", і: "i", ї: "yi", є: "ye", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya" };
 const COOL = "acid alpha amber angel apex arc ash atom aura axis bear black blade blaze blood blue bolt bone boss byte cash chaos chrome cloud club cobra code coin cold core crow crown crypto cyber dark dawn deep demon diamond dog dragon dream drift dusk dust echo edge elite ember eye falcon fire flame flash flow fog force fox frost gang ghost giant glass gold gram gray grid hawk haze heart hero hex hunter ice ink iron jet joker jungle king knight lab lake legend light lion lord lost lucky luna lynx mad magic mask matrix mars max metal mind mint mist money moon neon night ninja noble noir north nova oak ocean omega onyx orbit owl ox panther phantom pixel plasma polar prime pulse punk quantum queen rage rain raven razor rebel red ring rock rogue royal ruby rush sage satoshi shadow shark sigma silent silver sky smoke snake snow solar solo sonic soul space spark star steel stone storm street sun swift tiger titan token ton toxic turbo ultra vault velvet venom vibe viper void volt wave whale white wild wind wing winter wolf zen zero zone".split(" ");
-let mode = "words", found = [], shown = 60, cur = "", favs = store.get("favs", []);
+let mode = "mine", rarity = new Map(), found = [], shown = 60, cur = "", favs = store.get("favs", []);
 
 $("color").innerHTML = COLORS.map((c, i) => `<option value="${i}">${c[0]}</option>`).join("");
 $("color").value = BLACK;
 const saved = store.get("form", {});
-for (const id of ["word", "list", "color", "max", "part"]) if (saved[id] != null) $(id).value = saved[id];
-for (const id of ["und", "dig"]) if (saved[id] != null) $(id).checked = saved[id];
+for (const id of ["word", "list", "color", "max", "maxm", "how", "part"]) if (saved[id] != null) $(id).value = saved[id];
+for (const id of ["und", "rare"]) if (saved[id] != null) $(id).checked = saved[id];
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = (a) => a[Math.random() * a.length | 0];
@@ -127,16 +135,68 @@ function build() {
     for (const a of COOL) for (const b of COOL) { const n = a + (und ? "_" : "") + b; if (a !== b && ok(n)) out.push(n); }
     return shuffle(out);
   }
-  const w = normalize($("word").value), out = new Set();
-  if (!w) return [];
-  const suf = $("dig").checked ? SUF.concat(NUM) : SUF, seps = und ? ["", "_"] : [""];
-  for (const p of PRE) for (const s of suf) for (const a of p ? seps : [""]) for (const b of s ? seps : [""]) {
-    const n = p + a + w + b + s;
-    if (ok(n)) out.add(n);
+  rarity.clear();
+  const w = mode === "mine" ? base($("word").value) : "";
+  const top = +$("maxm").value, fit = (n) => n.length <= top && isValid(n) && colorId(n) === col, rare = $("rare").checked;
+  // points: чем больше, тем меньше шанс, что ник уже занят (оценка на глаз); kind нужен, чтобы чередовать способы
+  const kinds = new Map();
+  const add = (n, points, kind = 0) => {
+    if (!fit(n) || /(.)\1\1|[aeiou]{3}/.test(n.replace(w, ""))) return;
+    const v = points + Math.min(n.length, 14) + (n.includes("_") ? 2 : 0);
+    if (!rarity.has(n)) kinds.set(n, kind);
+    rarity.set(n, Math.max(rarity.get(n) ?? -99, v));
+  };
+  const order = () => {
+    const groups = [];
+    const ugly = (n) => n.length + (n.includes("_") ? 3 : 0) + (rare ? -3 * level(n) : 0);
+    for (const n of shuffle([...rarity.keys()])) (groups[kinds.get(n)] ||= []).push(n);
+    const rows = groups.filter(Boolean).map((g) => g.sort((a, b) => ugly(a) - ugly(b))), out = [];
+    for (let i = 0; out.length < rarity.size; i++) for (const g of rows) if (g[i]) out.push(g[i]);
+    return rare ? [2, 1, 0].flatMap((l) => out.filter((n) => level(n) === l)) : out;
+  };
+  if (mode === "made") {
+    const on = "b d f g k l m n p r s t v z b d k l m n r s t v br dr kr tr vr st sk zh".split(" "), vo = "a e i o u a e i o a e o".split(" "), co = "n r x s l n r x th sk rn m v".split(" ");
+    for (let i = 0; i < 60000 && rarity.size < 400; i++) {
+      let n = pick(on) + pick(vo);
+      for (let k = Math.random() * 2 | 0; k >= 0; k--) n += pick(on.slice(0, 24)) + pick(vo);
+      if (Math.random() < .75) n += pick(co);
+      if (n.length >= 6) add(n, 5);
+    }
+    return order();
   }
-  const rough = (n) => n.length + /\d/.test(n) * 2 + n.includes("_") * 2;
-  return [...out].sort((a, b) => rough(a) - rough(b));
+  const how = $("how").value, is = (h) => how === "all" || how === h;
+  if (!w) return [];
+  const seps = und ? ["", "_"] : [""];
+  add(w, -9);
+  const styled = new Set();
+  for (let i = 0; i < w.length; i++) for (const x of SWAP[w[i]] || []) {
+    const one = w.slice(0, i) + x + w.slice(i + 1);
+    styled.add(one);
+    if (how !== "all" || w.length < 5) for (let j = i + 1; j < w.length; j++) for (const y of SWAP[w[j]] || []) styled.add(w.slice(0, i) + x + w.slice(i + 1, j) + y + w.slice(j + 1));
+  }
+  const bare = w[0] + w.slice(1).replace(/[aeiou]/g, "");
+  if (bare !== w && bare.length > 2) styled.add(bare);
+  const cut = w.replace(/[aeiouy]$/, "");
+  if (is("end")) {
+    for (const e of END) { const n = (/^[aeiouy]/.test(e) ? cut : w) + e; add(n, COMMON.has(e) ? -3 : 2, 0); for (const q of SOFT) add(q + n, 3, 1); }
+    for (const q of PRE) for (const a of seps) { add(q + a + w, COMMON.has(q) ? -5 : -1, 1); for (const e of SUF) add(q + a + w + e, 1, 1); }
+    for (const e of SUF) for (const a of seps) add(w + a + e, COMMON.has(e) ? -5 : -3, 1);
+  }
+  if (is("pair")) for (const c of COOL) if (c !== w) {
+    for (const a of seps) { add(w + a + c, -2, 2); add(c + a + w, -2, 2); }
+    for (const e of ["ix", "ex", "ora", "ion", "ly", "ify", "vex", "nox"]) add(c + w + e, 3, 2);
+  }
+  if (is("style")) for (const n of styled) { add(n, 0, 3); for (const e of how === "style" ? END : ["ix", "ora", "vex", "nox", "ion"]) add(n + e, 3, 3); }
+  if (is("num")) for (const d of NUM) for (const a of seps) { add(w + a + d, -4, 4); for (const q of PRE) add(q + w + a + d, 0, 4); for (const n of styled) add(n + a + d, 0, 4); }
+  return order();
 }
+
+// русский текст в латиницу, пробелы и лишние знаки убираем
+function base(s) {
+  return normalize([...s.toLowerCase()].map((c) => RU[c] ?? c).join("")).replace(/[^a-z0-9_]/g, "");
+}
+
+function level(n) { const v = rarity.get(n); return v == null ? -1 : v >= 12 ? 2 : v >= 8 ? 1 : 0; }
 
 function select(n) {
   cur = n;
@@ -149,16 +209,17 @@ function select(n) {
   for (const b of $("grid").children) b.setAttribute("aria-pressed", b.dataset.n === n);
 }
 
+const LEVELS = ["Скорее занят", "Может быть свободен", "Скорее свободен"];
 function draw() {
   const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  $("grid").innerHTML = found.slice(0, shown).map((n) => { const c = COLORS[colorId(n.slice(0, 55))]; return `<button data-n="${esc(n)}" style="--c:${c[1]}">@${esc(n)}<small>${c[0]}</small></button>`; }).join("");
+  $("grid").innerHTML = found.slice(0, shown).map((n) => { const c = COLORS[colorId(n.slice(0, 55))]; return `<button data-n="${esc(n)}" style="--c:${c[1]}">@${esc(n)}<small>${level(n) >= 0 && (mode === "mine" || mode === "made") ? LEVELS[level(n)] : c[0]}</small></button>`; }).join("");
   $("count").textContent = found.length ? (mode === "fav" ? "В избранном: " : mode === "check" ? "Проверено: " : "Найдено: ") + found.length : mode === "fav" ? "Здесь пока пусто. Открой ник и нажми «В избранное»." : "Ничего не нашлось. Увеличь длину или смени слово.";
   $("more").hidden = found.length <= shown;
   $("copyall").disabled = !found.length;
 }
 
 function run(keep) {
-  store.set("form", Object.fromEntries(["word", "list", "color", "max", "part", "und", "dig"].map((i) => [i, $(i).type === "checkbox" ? $(i).checked : $(i).value])));
+  store.set("form", Object.fromEntries(["word", "list", "color", "max", "maxm", "how", "part", "und", "rare"].map((i) => [i, $(i).type === "checkbox" ? $(i).checked : $(i).value])));
   shown = 60; found = build(); draw();
   if (found.length && !(keep && cur)) select(found[0]); else if (cur) select(cur);
 }
@@ -167,9 +228,9 @@ function setMode(m) {
   mode = m;
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.m === m);
   for (const l of document.querySelectorAll("[data-for]")) l.hidden = !l.dataset.for.split(" ").includes(m);
-  $("mix").hidden = !["words", "pairs"].includes(m);
-  // пары и варианты длиннее обычных слов
-  if ((m === "pairs" || m === "mine") && +$("max").value < 10) $("max").value = "10";
+  $("mix").hidden = m === "check" || m === "fav";
+  // пары длиннее обычных слов
+  if (m === "pairs" && +$("max").value < 10) $("max").value = "10";
   run(m === "fav");
 }
 
@@ -185,7 +246,7 @@ $("more").onclick = () => { shown += 60; draw(); select(cur); };
 $("mix").onclick = () => run();
 $("copy").onclick = (e) => copy("@" + cur, e.currentTarget);
 $("copyall").onclick = (e) => copy(found.map((n) => "@" + n).join("\n"), e.currentTarget);
-$("favopen").onclick = () => setMode(mode === "fav" ? "words" : "fav");
+$("favopen").onclick = () => setMode(mode === "fav" ? "mine" : "fav");
 $("fav").onclick = () => {
   favs = favs.includes(cur) ? favs.filter((n) => n !== cur) : [cur, ...favs];
   store.set("favs", favs); $("favn").textContent = favs.length;
@@ -197,9 +258,9 @@ $("rand").onclick = () => {
 };
 let timer;
 for (const id of ["word", "list", "part"]) $(id).oninput = () => { clearTimeout(timer); timer = setTimeout(run, 180); };
-for (const id of ["color", "max", "und", "dig"]) $(id).onchange = () => run();
+for (const id of ["color", "max", "maxm", "how", "und", "rare"]) $(id).onchange = () => run();
 $("favn").textContent = favs.length;
-setMode("pairs");
+setMode("mine");
 }
 </script>
 </body>
