@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
 """
-Точная проверка ников через Telegram: свободен, занят или продаётся на Fragment.
+Ищет свободные чёрные ники через Telegram. Ответ точный: спрашивает сам Telegram.
 
 Установка:  pip install telethon
-Ключи:      https://my.telegram.org -> API development tools
-Запуск:     python check_nicks.py nicks.txt
+Ключи:      https://my.telegram.org -> API development tools (api_id и api_hash)
 
-nicks.txt это список ников, по одному на строку (на сайте кнопка «Скопировать все»).
-Свободные сохраняются в free.txt. Уже проверенные помнит results.csv, поэтому
-скрипт можно остановить и запустить снова. Файл сессии *.session никому не отправляй.
+  python check_nicks.py                 сам подбирает ники на 6-7 букв, стоп на 5 свободных
+  python check_nicks.py --find 10       искать, пока не найдёт 10
+  python check_nicks.py --len 6-8       другая длина
+  python check_nicks.py --word wolf     только от своего слова
+  python check_nicks.py nicks.txt       проверить готовый список
+
+Свободные пишет в free.txt. Проверенное помнит в results.csv, поэтому скрипт
+можно остановить (Ctrl+C) и запустить снова. Файл *.session никому не отправляй.
 """
+import argparse
 import asyncio
 import csv
+import hashlib
 import os
 import random
 import re
@@ -23,6 +29,47 @@ PAUSE = (4, 8)          # секунд между запросами
 MAX_FLOOD_WAIT = 900    # если Telegram просит ждать дольше, останавливаемся
 RESULTS, FREE = "results.csv", "free.txt"
 LABELS = {"free": "свободен", "taken": "занят", "fragment": "продаётся на Fragment", "invalid": "нельзя поставить"}
+
+
+BLACK = 6
+WORDS = """wolf fox raven night noir onyx void ghost blade storm frost smoke ash ember lynx tiger cobra viper venom razor
+steel iron gold silver black dark shadow dusk dawn moon luna star nova cosmo orbit comet lava magma flame blaze fire ice
+snow rain wind wave ocean sand stone rock ruby opal pearl amber coal ink grave skull bone blood soul mind dream demon angel
+saint monk king queen lord duke baron crown sword lance arrow hawk eagle crow owl bear lion panda shark whale coin cash bank
+vault chip code byte pixel cyber robot turbo diesel motor rally drift racer punk rebel rogue bandit outlaw joker magic witch
+spell oracle sage velvet satin silk leather cigar whisky vodka cognac mint honey mango lemon cherry olive volk tigr grom
+burya groza veter zver kogot dym pepel zola ugol polnoch tuman led iskra molot klyk vedma koldun kosmos zvezda""".split()
+ENDS = """a o i y x z ix ex ox ax yx or ar on en in um us is ia io eo ka ko ki va vo vi ra ro ri na no ni za zo zi la lo li
+ta to da do ma mo sa so ey ay oy et it ot ek ik ok el al ol il os as es ey iq uq ux uz iz oz az ez vex nix rix lux nox""".split()
+
+
+def is_black(nick):
+    return int.from_bytes(hashlib.sha256(nick.encode()).digest()[:4], "little") % 20 == BLACK
+
+
+def generate(words, low, high):
+    """Чёрные ники от реальных слов: сначала слово с окончанием, потом замены букв."""
+    first, second = set(), set()
+    for w in words:
+        stems = {w, re.sub(r"[aeiouy]$", "", w)}
+        for stem in stems:
+            first.update(stem + e for e in ENDS)
+        for old, new in (("c", "k"), ("i", "y"), ("s", "z"), ("o", "u"), ("e", "a"), ("ck", "q"), ("f", "ph"), ("u", "oo")):
+            if old in w:
+                changed = w.replace(old, new, 1)
+                second.update([changed] + [changed + e for e in ENDS])
+        second.update(p + w for p in ("al", "el", "un", "ze", "vo", "ka", "no", "ex", "ur", "ov"))
+
+    def good(n):
+        return (low <= len(n) <= high and re.fullmatch(r"[a-z][a-z0-9_]{3,30}[a-z0-9]", n) and is_black(n)
+                and not re.search(r"(.)\1\1|[aeiou]{3}|[^aeiouy]{4}", n))
+
+    result = []
+    for group in (first, second - first):
+        group = [n for n in group if good(n)]
+        random.shuffle(group)
+        result += group
+    return result
 
 
 def load_nicks(path):
@@ -56,11 +103,22 @@ async def check(client, nick):
 
 
 async def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    nicks, done = load_nicks(sys.argv[1]), load_done()
-    todo = [n for n in nicks if n not in done]
-    print(f"Ников: {len(nicks)}, осталось проверить: {len(todo)}")
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("file", nargs="?", help="список ников; без него скрипт подбирает сам")
+    p.add_argument("--find", type=int, help="остановиться, когда найдено столько свободных")
+    p.add_argument("--len", default="6-7", metavar="6-7", help="длина ника")
+    p.add_argument("--word", nargs="+", help="подбирать только от этих слов")
+    a = p.parse_args()
+
+    done = load_done()
+    if a.file:
+        nicks, goal = load_nicks(a.file), a.find
+    else:
+        low, _, high = a.len.partition("-")
+        nicks = generate([w.lower() for w in a.word] if a.word else WORDS, int(low), int(high or low))
+        goal = a.find or 5
+    todo, found = [n for n in nicks if n not in done], 0
+    print(f"Ников: {len(nicks)}, осталось проверить: {len(todo)}" + (f", ищу свободных: {goal}" if goal else ""))
 
     if todo:
         api_id = int(os.getenv("TG_API_ID") or input("api_id: "))
@@ -76,23 +134,27 @@ async def main():
                         except errors.FloodWaitError as e:
                             if e.seconds > MAX_FLOOD_WAIT:
                                 print(f"Telegram просит подождать {e.seconds // 60} мин. Запусти позже, прогресс сохранён.")
-                                return save_free(nicks)
+                                return save_free()
                             print(f"Пауза {e.seconds} с по просьбе Telegram")
                             await asyncio.sleep(e.seconds + 2)
                     writer.writerow([nick, status])
                     fh.flush()
                     print(f"[{i}/{len(todo)}] @{nick}: {LABELS[status]}")
+                    found += status == "free"
+                    if goal and found >= goal:
+                        break
                     if i < len(todo):
                         await asyncio.sleep(random.uniform(*PAUSE))
-    save_free(nicks)
+    save_free()
 
 
-def save_free(nicks):
-    done = load_done()
-    free = [n for n in nicks if done.get(n) == "free"]
+def save_free():
+    free = [n for n, status in load_done().items() if status == "free"]
     with open(FREE, "w", encoding="utf-8") as fh:
         fh.writelines(n + "\n" for n in free)
-    print(f"Свободных: {len(free)}, список в {FREE}")
+    print(f"Всего свободных: {len(free)}, список в {FREE}")
+    for n in free:
+        print("  @" + n)
 
 
 if __name__ == "__main__":
